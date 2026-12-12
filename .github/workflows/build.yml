@@ -4,6 +4,11 @@ name: Build installers
 # Release tagged v<version>-build.<run number> (version from package.json).
 # Pushing a tag such as v0.2.0-beta.1 publishes that tag as a pre-release.
 # Pull requests build and test only; their installers stay on the run page.
+#
+# Jobs run on our own Mac and Windows PC (self-hosted runners), as in CableZ.
+# To send them back to GitHub's machines without a code change, set the repository
+# variables MAC_RUNS_ON to "macos-26" and WINDOWS_RUNS_ON to "windows-latest"
+# (with the quotes). See docs/BUILD-MACHINES.md.
 
 on:
   push:
@@ -18,7 +23,7 @@ permissions:
 jobs:
   test:
     name: Tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.MAC_RUNS_ON || '["self-hosted","macOS","ARM64"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,22 +35,25 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - run: npm run check
       - name: Build mock NDI library
-        run: gcc -shared -fPIC -o "$RUNNER_TEMP/libndi.so.6" scripts/mock-ndi.c
+        run: cc -shared -fPIC -o "$RUNNER_TEMP/libndi-mock.dylib" scripts/mock-ndi.c
       - run: npm test
         env:
-          NDISTREAMZ_NDI_LIB: ${{ runner.temp }}/libndi.so.6
+          NDISTREAMZ_NDI_LIB: ${{ runner.temp }}/libndi-mock.dylib
 
   prep:
     name: Start the release as a draft
     # Release builds only: pushes to main, version tags, or a manual run on main.
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.MAC_RUNS_ON || '["self-hosted","macOS","ARM64"]') }}
     permissions:
       contents: write
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - id: tag
         run: |
           VERSION=$(node -p "require('./package.json').version")
@@ -75,17 +83,29 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
+          - os: windows
             label: Windows installer (x64)
             cmd: npm run dist:win
             file: NDIStreamZ-Windows-x64.exe
-          - os: macos-26
+          - os: mac
             label: macOS app (Apple Silicon)
             cmd: npm run dist:mac
             file: NDIStreamZ-MacOS-Arm64.dmg
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'windows' && fromJSON(vars.WINDOWS_RUNS_ON || '["self-hosted","Windows","X64"]') || fromJSON(vars.MAC_RUNS_ON || '["self-hosted","macOS","ARM64"]') }}
     steps:
       - uses: actions/checkout@v4
+      # Our own machines have only what was installed on them; name what's missing up front.
+      - name: Check the build machine's tools
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          missing=""
+          for t in git gh; do command -v "$t" >/dev/null || missing="$missing $t"; done
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            [ "$(uname -m)" = "arm64" ] || missing="$missing (an Apple Silicon Mac)"
+            command -v cc >/dev/null || missing="$missing Xcode-Command-Line-Tools"
+          fi
+          if [ -n "$missing" ]; then echo "This build machine is missing:$missing. See docs/BUILD-MACHINES.md."; exit 1; fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -115,7 +135,7 @@ jobs:
     name: Publish the release
     needs: [prep, build]
     if: needs.prep.result == 'success' && needs.build.result == 'success'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.MAC_RUNS_ON || '["self-hosted","macOS","ARM64"]') }}
     permissions:
       contents: write
     steps:

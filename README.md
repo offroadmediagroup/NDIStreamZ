@@ -50,7 +50,7 @@ seconds. NDIStreamZ handles it without a restart:
 
 ## Installing the builds
 
-Every push to `main` builds both installers and publishes them on the repo's **Releases** page as `v<version>-build.<n>`. Pushing a tag like `v0.2.0-beta.1` publishes a pre-release. Pull requests build too, with the installers kept on the run page for 14 days.
+Every push to `main` builds both installers and publishes them on the repo's **Releases** page as `v<version>-build.<n>`. Pushing a tag like `v0.2.0-beta.1` publishes a pre-release. Pull requests build too, with the installers kept on the run page for 14 days. Builds run on our own PC and Mac; see [docs/BUILD-MACHINES.md](docs/BUILD-MACHINES.md) to set them up or switch back to GitHub's machines.
 
 - **Windows**: run `NDIStreamZ-Windows-x64.exe`. SmartScreen may warn because the build isn't code-signed yet: *More info → Run anyway*.
 - **macOS**: open `NDIStreamZ-MacOS-Arm64.dmg` and drag NDIStreamZ to Applications. The build isn't notarized yet, so the first time you open it macOS blocks it: go to *System Settings → Privacy & Security*, click **Open Anyway**, and confirm.
