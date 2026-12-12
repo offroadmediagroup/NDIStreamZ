@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'" />
+  <title>NDIStreamZ</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <h1>NDIStreamZ</h1>
+    <div id="ndi-status" class="pill">Checking NDI…</div>
+    <div class="spacer"></div>
+    <button id="add-feed" class="primary">+ Add feed</button>
+  </header>
+
+  <div id="ndi-missing" class="banner hidden">
+    <span>The NDI runtime isn't installed. Install <b>NDI Tools</b> (free), then restart NDIStreamZ.</span>
+    <button id="ndi-download">Get NDI Tools</button>
+    <button id="ndi-recheck">Check again</button>
+  </div>
+
+  <main id="feeds"></main>
+
+  <template id="feed-tpl">
+    <section class="feed">
+      <div class="feed-head">
+        <span class="dot"></span>
+        <input class="name" data-k="name" title="NDI source name" />
+        <span class="state"></span>
+        <span class="stats"></span>
+        <div class="spacer"></div>
+        <button class="start primary">Start</button>
+        <button class="stop hidden">Stop</button>
+        <button class="remove danger" title="Remove feed">✕</button>
+      </div>
+      <div class="error hidden"></div>
+      <div class="feed-body">
+        <div class="settings">
+          <label>Site
+            <div class="row">
+              <select class="preset">
+                <option value="">Custom URL…</option>
+                <option value="https://www.youtube.com">YouTube</option>
+                <option value="https://www.twitch.tv">Twitch</option>
+                <option value="https://x.com">X / Twitter</option>
+                <option value="https://www.instagram.com">Instagram</option>
+                <option value="https://rumble.com">Rumble</option>
+                <option value="https://kick.com">Kick</option>
+                <option value="https://www.facebook.com/watch">Facebook Watch</option>
+                <option value="https://www.tiktok.com/live">TikTok Live</option>
+              </select>
+            </div>
+          </label>
+          <label>URL
+            <div class="row">
+              <input class="url" data-k="url" spellcheck="false" />
+              <button class="go">Go</button>
+            </div>
+          </label>
+          <div class="grid2">
+            <label>Resolution
+              <select class="res">
+                <option value="1280x720">1280 × 720 (720p)</option>
+                <option value="1920x1080">1920 × 1080 (1080p)</option>
+                <option value="2560x1440">2560 × 1440 (1440p)</option>
+                <option value="3840x2160">3840 × 2160 (4K)</option>
+                <option value="1080x1920">1080 × 1920 (vertical)</option>
+                <option value="720x1280">720 × 1280 (vertical)</option>
+                <option value="custom">Custom…</option>
+              </select>
+            </label>
+            <label>Frame rate
+              <select class="fps" data-k="fps">
+                <option value="23.976">23.976</option>
+                <option value="24">24</option>
+                <option value="25">25</option>
+                <option value="29.97">29.97</option>
+                <option value="30">30</option>
+                <option value="50">50</option>
+                <option value="59.94">59.94</option>
+                <option value="60">60</option>
+              </select>
+            </label>
+          </div>
+          <div class="grid2 custom-res hidden">
+            <label>Width <input type="number" class="cw" min="160" max="7680" step="2" /></label>
+            <label>Height <input type="number" class="ch" min="120" max="4320" step="2" /></label>
+          </div>
+          <div class="grid2">
+            <label>Output
+              <select class="mode" data-k="mode">
+                <option value="video">Video only (cropped)</option>
+                <option value="page">Whole page</option>
+              </select>
+            </label>
+            <label>Page zoom
+              <select class="zoom" data-k="zoom">
+                <option value="auto">Auto</option>
+                <option value="0.5">50%</option>
+                <option value="0.75">75%</option>
+                <option value="1">100%</option>
+                <option value="1.5">150%</option>
+                <option value="2">200%</option>
+              </select>
+            </label>
+          </div>
+          <div class="grid2">
+            <label>Login profile
+              <input class="profile" data-k="profile" title="Feeds with the same profile share cookies and logins" />
+            </label>
+            <label>&nbsp;
+              <button class="login">Sign in / browse…</button>
+            </label>
+          </div>
+          <div class="grid2">
+            <label>Audio offset (ms)
+              <input type="number" class="offset" data-k="audioOffsetMs" step="10" min="-2000" max="2000" title="Positive delays audio, negative delays video. Applies live." />
+            </label>
+            <label>&nbsp;
+              <button class="resync" title="Re-lock audio to video right now, without restarting">Resync A/V</button>
+            </label>
+          </div>
+          <label class="check"><input type="checkbox" class="staylive" data-k="stayLive" /> Stay at the live edge (live streams)</label>
+          <label class="check"><input type="checkbox" class="monitor" data-k="monitorAudio" /> Play audio on this computer too</label>
+          <label class="check"><input type="checkbox" class="autostart" data-k="autoStart" /> Start this feed when the app opens</label>
+        </div>
+
+        <div class="preview-col">
+          <div class="preview" tabindex="0" title="Click to interact with the page. Scroll to scroll. Type while focused.">
+            <img alt="" />
+            <div class="placeholder">Preview appears when the feed is running</div>
+          </div>
+          <div class="controls">
+            <button data-cmd="back" title="Back">◀</button>
+            <button data-cmd="forward" title="Forward">▶</button>
+            <button data-cmd="reload" title="Reload">⟳</button>
+            <button data-cmd="home" title="Go to feed URL">⌂</button>
+            <button data-cmd="playpause" title="Play / pause video">⏯</button>
+            <button data-cmd="live" title="Jump to the live edge">Live</button>
+            <span class="current-url"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </template>
+
+  <footer>NDI® is a registered trademark of Vizrt NDI AB.</footer>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+# NDIStreamZ
+
+Turn websites (YouTube, Twitch, X/Twitter, Instagram, Rumble, Kick, or any URL)
+into NDI® sources on your network, on **Windows and macOS**.
+
+Each *feed* is a hidden Chromium page that loads the site you choose, stays
+signed in between launches, and is published as its own NDI source at the
+resolution and frame rate you pick, with the page's audio.
+
+## Features
+
+- Any number of feeds at once, each with its own NDI name.
+- Resolution presets (720p, 1080p, 1440p, 4K, vertical 1080×1920 / 720×1280) or custom; 23.976 to 60 fps.
+- **Video only** mode crops to the site's main video and letterboxes it, or **Whole page** sends the page as is.
+- Sign in with **Sign in / browse…**: a normal browser window sharing that feed's login profile. Feeds with the same profile share logins; use different profiles for different accounts.
+- Live preview in the app. Click, scroll and type on the preview to control the hidden page (press play, pick a stream, dismiss a cookie banner).
+- Per-feed audio straight from the page's media elements (no system audio, no virtual audio drivers). Optionally hear it locally.
+- **A/V sync for long streams** (see below).
+- Settings and feeds are saved; feeds can start automatically when the app opens.
+
+## Keeping audio and video in sync
+
+Video frames are stamped with the computer's clock when Chromium paints them;
+audio comes from the sound clock, which runs slightly fast or slow (typically
+50 to 500 ppm). Over a multi-hour live stream that difference adds up to
+seconds. NDIStreamZ handles it without a restart:
+
+- Audio and video are sent with NDI timecodes from **one shared clock**.
+- Audio is continuously, inaudibly resampled (at most ±0.5%) so it tracks
+  that clock. The feed header shows the current lock error and correction.
+- Big jumps (a stalled tab, an ad break, a stream reconnect) trigger an
+  automatic re-lock.
+- **Resync A/V** re-locks immediately, and **Audio offset (ms)** shifts audio
+  later (positive) or earlier (negative) live, for receivers that need a fixed trim.
+- **Live** jumps a live stream back to its live edge, and **Stay at the live
+  edge** does that automatically when the player falls more than 8 s behind.
+
+## Requirements
+
+- **NDI runtime**: install [NDI Tools](https://ndi.video/tools/) (free). NDIStreamZ finds the runtime automatically and tells you if it's missing.
+- Windows 10/11 x64, or macOS 12+ (Apple silicon or Intel).
+- On macOS, allow **Local Network** access when asked so NDI receivers can discover the feeds.
+
+## Limitations
+
+- DRM-protected video (Netflix, Disney+, paid rentals and similar) renders black. This is a browser restriction.
+- Some sites refuse sign-in from embedded browsers. NDIStreamZ presents itself as standard Chrome, which works for Google/YouTube, Twitch, X, Instagram and Rumble at the time of writing, but sites can change this.
+- Audio from media inside cross-origin iframes (for example an embedded player on a third-party site) isn't captured. Open the player's own page instead.
+
+## Installing the builds
+
+Builds come from GitHub Actions (**Actions → Build → artifacts**, or a Release for `v*` tags).
+
+- **Windows**: run `NDIStreamZ-x.y.z-win-x64.exe`. SmartScreen may warn because the build isn't code-signed yet: *More info → Run anyway*.
+- **macOS**: open the `.dmg` for your Mac (`arm64` = Apple silicon, `x64` = Intel) and drag NDIStreamZ to Applications. The build isn't notarized yet, so the first time: right-click the app → **Open**, or *System Settings → Privacy & Security → Open Anyway*.
+
+## Development
+
+```bash
+npm install
+npm start          # run the app
+npm run check      # syntax check
+npm test           # unit tests (set NDISTREAMZ_NDI_LIB to a mock or real libndi to include the NDI test)
+npm run dist:win   # build on Windows
+npm run dist:mac   # build on macOS
+```
+
+### How it works
+
+```
+ ┌──────── control window (src/renderer) ────────┐
+ │ feeds, settings, preview, remote input        │
+ └───────────────▲───────────────────────────────┘
+                 │ IPC
+ ┌───────────────┴─── main process (src/main) ───┐
+ │ Feed: offscreen BrowserWindow per site        │
+ │   paint event → BGRA frame (crop/letterbox)   │──┐
+ │ feed-preload: Web Audio tap → PCM + timestamp │──┤
+ └───────────────────────────────────────────────┘  │
+ ┌─── sender-worker (one thread per feed) ────────┐  │
+ │ AudioAligner (drift correction) + NDI sender  │◀─┘
+ │ via koffi FFI → NDI runtime                   │
+ └───────────────────────────────────────────────┘
+```
+
+- `src/main/ndi.js`: NDI bindings loaded at runtime with [koffi](https://koffi.dev) (no native compile step).
+- `src/main/av-sync.js`: the audio/video clock alignment.
+- `vendor/ndi/`: optionally bundle the NDI runtime inside the app (see the README there and the NDI SDK license).
+
+### Code signing (later)
+
+To ship signed builds, add `CSC_LINK`/`CSC_KEY_PASSWORD` (Windows and macOS
+certificates) and `APPLE_ID`/`APPLE_APP_SPECIFIC_PASSWORD`/`APPLE_TEAM_ID`
+(notarization) as repository secrets, remove `"identity": "-"` and set
+`"hardenedRuntime": true` in `package.json`. The entitlements in
+`build/entitlements.mac.plist` already allow loading the NDI runtime.
+
+---
+
+NDI® is a registered trademark of Vizrt NDI AB.
