@@ -58,6 +58,8 @@ jobs:
           VERSION: ${{ steps.tag.outputs.version }}
         run: |
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then TITLE="NDIStreamZ ${TAG#v}"; else TITLE="NDIStreamZ ${VERSION} (build ${GITHUB_RUN_NUMBER})"; fi
+          # A release made by hand on GitHub (which also creates the tag) is reused.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
             --title "$TITLE" \
             --notes "Test build, not signed by Apple or Microsoft. Requires the free NDI Tools (https://ndi.video/tools/). Windows: run NDIStreamZ-Windows-x64.exe (More info > Run anyway). Mac (Apple Silicon, macOS 26 or later): open NDIStreamZ-MacOS-Arm64.dmg, drag NDIStreamZ to Applications, then open it and, when macOS blocks it the first time, choose Open Anyway in System Settings > Privacy & Security. See README.md for features and limits."
