@@ -25,7 +25,6 @@
   "build": {
     "appId": "group.offroadmedia.ndistreamz",
     "productName": "NDIStreamZ",
-    "artifactName": "NDIStreamZ-${version}-${os}-${arch}.${ext}",
     "files": [
       "src/**/*",
       "package.json"
@@ -50,14 +49,9 @@
           "arch": [
             "x64"
           ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "x64"
-          ]
         }
-      ]
+      ],
+      "artifactName": "NDIStreamZ-Windows-x64.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -75,12 +69,6 @@
           "arch": [
             "arm64"
           ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "arm64"
-          ]
         }
       ],
       "extendInfo": {
@@ -89,7 +77,8 @@
           "_ndi._tcp"
         ]
       },
-      "minimumSystemVersion": "26.0"
+      "minimumSystemVersion": "26.0",
+      "artifactName": "NDIStreamZ-MacOS-Arm64.${ext}"
     }
   }
 }
