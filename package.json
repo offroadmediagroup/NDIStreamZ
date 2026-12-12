@@ -13,7 +13,7 @@
     "test": "node --test test/*.test.js",
     "dist": "electron-builder --publish never",
     "dist:win": "electron-builder --win --publish never",
-    "dist:mac": "electron-builder --mac --publish never"
+    "dist:mac": "electron-builder --mac --arm64 --publish never"
   },
   "dependencies": {
     "koffi": "^3.5.0"
@@ -71,10 +71,16 @@
       "entitlementsInherit": "build/entitlements.mac.plist",
       "target": [
         {
-          "target": "dmg"
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
         },
         {
-          "target": "zip"
+          "target": "zip",
+          "arch": [
+            "arm64"
+          ]
         }
       ],
       "extendInfo": {
@@ -82,7 +88,8 @@
         "NSBonjourServices": [
           "_ndi._tcp"
         ]
-      }
+      },
+      "minimumSystemVersion": "26.0"
     }
   }
 }

@@ -1,7 +1,7 @@
 # NDIStreamZ
 
 Turn websites (YouTube, Twitch, X/Twitter, Instagram, Rumble, Kick, or any URL)
-into NDI® sources on your network, on **Windows and macOS**.
+into NDI® sources on your network, on **Windows x64 and Apple silicon Macs (macOS 26+)**.
 
 Each *feed* is a hidden Chromium page that loads the site you choose, stays
 signed in between launches, and is published as its own NDI source at the
@@ -38,7 +38,7 @@ seconds. NDIStreamZ handles it without a restart:
 ## Requirements
 
 - **NDI runtime**: install [NDI Tools](https://ndi.video/tools/) (free). NDIStreamZ finds the runtime automatically and tells you if it's missing.
-- Windows 10/11 x64, or macOS 12+ (Apple silicon or Intel).
+- Windows 10/11 x64, or an Apple silicon Mac on macOS 26 or later. Intel Macs aren't supported.
 - On macOS, allow **Local Network** access when asked so NDI receivers can discover the feeds.
 
 ## Limitations
@@ -52,7 +52,7 @@ seconds. NDIStreamZ handles it without a restart:
 Builds come from GitHub Actions (**Actions → Build → artifacts**, or a Release for `v*` tags).
 
 - **Windows**: run `NDIStreamZ-x.y.z-win-x64.exe`. SmartScreen may warn because the build isn't code-signed yet: *More info → Run anyway*.
-- **macOS**: open the `.dmg` for your Mac (`arm64` = Apple silicon, `x64` = Intel) and drag NDIStreamZ to Applications. The build isn't notarized yet, so the first time: right-click the app → **Open**, or *System Settings → Privacy & Security → Open Anyway*.
+- **macOS**: open `NDIStreamZ-x.y.z-mac-arm64.dmg` and drag NDIStreamZ to Applications. The build isn't notarized yet, so the first time: right-click the app → **Open**, or *System Settings → Privacy & Security → Open Anyway*.
 
 ## Development
 

@@ -38,12 +38,9 @@ jobs:
           - os: windows-latest
             name: windows-x64
             cmd: npm run dist:win
-          - os: macos-latest
+          - os: macos-26
             name: macos-arm64
-            cmd: npm run dist:mac -- --arm64
-          - os: macos-15-intel
-            name: macos-x64
-            cmd: npm run dist:mac -- --x64
+            cmd: npm run dist:mac
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
