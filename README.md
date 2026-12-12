@@ -52,7 +52,7 @@ seconds. NDIStreamZ handles it without a restart:
 Builds come from GitHub Actions (**Actions → Build → artifacts**, or a Release for `v*` tags).
 
 - **Windows**: run `NDIStreamZ-x.y.z-win-x64.exe`. SmartScreen may warn because the build isn't code-signed yet: *More info → Run anyway*.
-- **macOS**: open `NDIStreamZ-x.y.z-mac-arm64.dmg` and drag NDIStreamZ to Applications. The build isn't notarized yet, so the first time: right-click the app → **Open**, or *System Settings → Privacy & Security → Open Anyway*.
+- **macOS**: open `NDIStreamZ-x.y.z-mac-arm64.dmg` and drag NDIStreamZ to Applications. The build isn't notarized yet, so the first time you open it macOS blocks it: go to *System Settings → Privacy & Security*, click **Open Anyway**, and confirm.
 
 ## Development
 
