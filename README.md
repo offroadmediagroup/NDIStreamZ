@@ -11,7 +11,7 @@ resolution and frame rate you pick, with the page's audio.
 
 - Any number of feeds at once, each with its own NDI name.
 - Resolution presets (720p, 1080p, 1440p, 4K, vertical 1080×1920 / 720×1280) or custom; 23.976 to 60 fps.
-- **Video only** mode crops to the site's main video and letterboxes it, or **Whole page** sends the page as is.
+- **Video stream only** pulls each frame straight from the site's video player, at the video's own resolution and without the page's overlays, controls or captions drawn by the site, and fits it to the output with black bars if the shapes differ. **Whole page** sends the page as is.
 - Sign in with **Sign in / browse…**: a normal browser window sharing that feed's login profile. Feeds with the same profile share logins; use different profiles for different accounts.
 - Live preview in the app. Click, scroll and type on the preview to control the hidden page (press play, pick a stream, dismiss a cookie banner).
 - Per-feed audio straight from the page's media elements (no system audio, no virtual audio drivers). Optionally hear it locally.
@@ -45,6 +45,7 @@ seconds. NDIStreamZ handles it without a restart:
 
 - DRM-protected video (Netflix, Disney+, paid rentals and similar) renders black. This is a browser restriction.
 - Some sites refuse sign-in from embedded browsers. NDIStreamZ presents itself as standard Chrome, which works for Google/YouTube, Twitch, X, Instagram and Rumble at the time of writing, but sites can change this.
+- A few sites serve their video from another domain in a way that browsers won't let any page script read (no CORS). For those, *Video stream only* falls back to cropping the rendered page around the video, and the feed header says so. Audio from such videos may also be silent.
 - Audio from media inside cross-origin iframes (for example an embedded player on a third-party site) isn't captured. Open the player's own page instead.
 
 ## Installing the builds

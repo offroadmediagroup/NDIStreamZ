@@ -3,7 +3,12 @@
 // Runs inside every site page a feed loads (isolated world, sandboxed).
 //  1. Taps the audio of every <video>/<audio> on the page with Web Audio and
 //     streams it to the main process as planar float PCM for NDI.
-//  2. Reports where the main video sits on the page so "Video only" mode can crop to it.
+//  2. In "Video only" mode, pulls each decoded frame straight from the main
+//     <video> element (its own resolution, without the page's overlays or
+//     controls) and sends it to the main process for NDI.
+//     If the site blocks reading its video (cross-origin media), it reports
+//     that, and the main process falls back to cropping the rendered page,
+//     for which it also reports where the video sits.
 //  3. Handles simple playback commands from the control window.
 
 const { ipcRenderer } = require('electron');
@@ -84,6 +89,98 @@ function reportVideoRect() {
   });
 }
 
+// ---------- video stream extraction ----------
+
+let extract = null; // { width, height, fps } from the main process, or null when off
+let canvas = null;
+let c2d = null;
+let attached = null; // the <video> we are pulling frames from
+let lastSentMs = 0;
+let extractState = '';
+let extractInfo = '';
+const blocked = new WeakSet(); // videos the site does not let us read
+
+function setExtractState(state, srcWidth = 0, srcHeight = 0) {
+  const info = `${state}:${srcWidth}x${srcHeight}`;
+  if (info === extractInfo) return;
+  extractState = state;
+  extractInfo = info;
+  ipcRenderer.send('ndistreamz:extract-state', { state, srcWidth, srcHeight });
+}
+
+function grab(v, meta) {
+  const { width: W, height: H, fps } = extract;
+  // Keep to the output frame rate (a 60 fps video feeding a 30 fps output sends every other frame).
+  const shownAt = meta.expectedDisplayTime || performance.now();
+  if (shownAt - lastSentMs < (1000 / fps) * 0.9) return;
+  const vw = meta.width || v.videoWidth;
+  const vh = meta.height || v.videoHeight;
+  if (!vw || !vh) return;
+
+  if (!canvas || canvas.width !== W || canvas.height !== H) {
+    canvas = new OffscreenCanvas(W, H);
+    c2d = canvas.getContext('2d', { alpha: false });
+    c2d.imageSmoothingQuality = 'high';
+  }
+  // Fit the whole picture inside the output, black bars where the shapes differ.
+  const scale = Math.min(W / vw, H / vh);
+  const dw = Math.round(vw * scale);
+  const dh = Math.round(vh * scale);
+  c2d.fillStyle = '#000';
+  if (dw !== W || dh !== H) c2d.fillRect(0, 0, W, H);
+  c2d.drawImage(v, Math.floor((W - dw) / 2), Math.floor((H - dh) / 2), dw, dh);
+
+  let img;
+  try {
+    img = c2d.getImageData(0, 0, W, H);
+  } catch (err) {
+    // Cross-origin video without CORS: the browser won't let any script read it.
+    blocked.add(v);
+    attached = null;
+    setExtractState('blocked');
+    return;
+  }
+  lastSentMs = shownAt;
+  ipcRenderer.send('ndistreamz:frame', {
+    data: img.data,
+    width: W,
+    height: H,
+    // When this frame is on screen, on the same clock the audio uses.
+    captureMs: performance.timeOrigin + shownAt,
+  });
+  setExtractState('stream', vw, vh);
+}
+
+let generation = 0; // stops an older frame loop when we re-attach to the same video
+
+function attach(v) {
+  attached = v;
+  lastSentMs = 0;
+  const gen = ++generation;
+  const onFrame = (_now, meta) => {
+    if (gen !== generation || attached !== v || !extract) return;
+    v.requestVideoFrameCallback(onFrame);
+    grab(v, meta);
+  };
+  v.requestVideoFrameCallback(onFrame);
+}
+
+function checkExtraction() {
+  if (!extract) { attached = null; return; }
+  const v = mainVideo();
+  if (!v) { attached = null; setExtractState('none'); return; }
+  if (blocked.has(v)) { attached = null; setExtractState('blocked'); return; }
+  if (v !== attached) attach(v);
+}
+
+ipcRenderer.on('ndistreamz:extract', (_e, cfg) => {
+  extract = cfg;
+  attached = null;
+  generation++;
+  extractInfo = '';
+  checkExtraction();
+});
+
 ipcRenderer.on('ndistreamz:command', (_e, cmd) => {
   const v = mainVideo();
   if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
@@ -115,5 +212,6 @@ window.addEventListener('DOMContentLoaded', () => {
   if (window.top !== window) return;
   scan();
   new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
-  setInterval(() => { scan(); reportVideoRect(); }, 500);
+  setInterval(() => { scan(); reportVideoRect(); checkExtraction(); }, 500);
+  ipcRenderer.send('ndistreamz:extract-ready');
 });

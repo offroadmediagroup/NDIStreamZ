@@ -16,6 +16,12 @@ function setNdiStatus(st) {
   $('#ndi-missing').classList.toggle('hidden', st.ok);
 }
 
+function sourceText(x) {
+  if (!x || x.state === 'none') return 'waiting for a video';
+  if (x.state === 'stream') return `video stream ${x.srcWidth}×${x.srcHeight}`;
+  return 'page crop (this site blocks reading its video)';
+}
+
 function render(snap) {
   let card = cards.get(snap.id);
   if (!card) {
@@ -58,7 +64,8 @@ function render(snap) {
   $('.state', el).textContent = STATE_LABEL[snap.state] || snap.state;
   $('.stats', el).textContent = snap.state === 'live'
     ? `${snap.width}×${snap.height} @ ${snap.fps} · ${snap.stats.fps ?? 0} fps out · ${snap.stats.connections ?? 0} receiver${snap.stats.connections === 1 ? '' : 's'}` +
-      (snap.stats.correctionPpm != null ? ` · A/V lock ${snap.stats.driftMs} ms, ${snap.stats.correctionPpm > 0 ? '+' : ''}${snap.stats.correctionPpm} ppm` : '')
+      (snap.stats.correctionPpm != null ? ` · A/V lock ${snap.stats.driftMs} ms, ${snap.stats.correctionPpm > 0 ? '+' : ''}${snap.stats.correctionPpm} ppm` : '') +
+      (snap.mode === 'video' ? ' · ' + sourceText(snap.extract) : '')
     : '';
   $('.resync', el).disabled = !running;
   const err = $('.error', el);

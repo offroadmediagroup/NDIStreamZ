@@ -4,7 +4,7 @@
 // and frame pacing never block the UI thread, and it keeps audio and video
 // on one shared wall clock (see av-sync.js).
 //
-// Messages in:  { type: 'frame', buf: ArrayBuffer, width, height, captureMs }
+// Messages in:  { type: 'frame', buf: ArrayBuffer, width, height, captureMs, layout: 'BGRX' | 'RGBX' }
 //               { type: 'audio', data: Float32Array (planar), sampleRate, channels, samples, captureMs }
 //               { type: 'config', audioOffsetMs }
 //               { type: 'resync' }
@@ -32,7 +32,7 @@ try {
 // Positive offset = audio later (delay audio). Negative = audio earlier (delay video).
 let audioOffsetMs = clampOffset(workerData.audioOffsetMs || 0);
 
-let current = { buf: Buffer.alloc(width * height * 4), captureMs: null }; // black until the page paints
+let current = { buf: Buffer.alloc(width * height * 4), captureMs: null, layout: 'BGRX' }; // black until the page paints
 const videoQueue = []; // frames held back when video is delayed
 const audioQueue = []; // aligned audio chunks waiting for their release time
 let aligner = new AudioAligner({ sampleRate: 48000, channels: 2 });
@@ -70,7 +70,7 @@ parentPort.on('message', (msg) => {
   switch (msg.type) {
     case 'frame':
       if (msg.width === width && msg.height === height) {
-        videoQueue.push({ buf: Buffer.from(msg.buf), captureMs: msg.captureMs });
+        videoQueue.push({ buf: Buffer.from(msg.buf), captureMs: msg.captureMs, layout: msg.layout || 'BGRX' });
         // Never hold more than the offset needs (plus a little), to bound memory.
         const maxFrames = Math.ceil(Math.max(0, -audioOffsetMs) / frameMs) + 6;
         while (videoQueue.length > maxFrames) current = videoQueue.shift();
@@ -124,7 +124,7 @@ function loop() {
   // clock_video=true makes this call block until the next frame slot,
   // so repeating the latest frame gives a steady output rate even when
   // the page is idle and Chromium stops painting.
-  sender.video(f.buf, width, height, fpsN, fpsD, true, toTimecode(tc));
+  sender.video(f.buf, width, height, fpsN, fpsD, f.layout, toTimecode(tc));
   sent++;
   flushAudio();
 

@@ -112,6 +112,18 @@ ipcMain.on('ndistreamz:audio', (e, msg) => {
   const f = feedForWebContents(e.sender);
   if (f) f.onAudio(msg);
 });
+ipcMain.on('ndistreamz:frame', (e, msg) => {
+  const f = feedForWebContents(e.sender);
+  if (f) f.onStreamFrame(msg);
+});
+ipcMain.on('ndistreamz:extract-state', (e, info) => {
+  const f = feedForWebContents(e.sender);
+  if (f) f.setExtract(info);
+});
+ipcMain.on('ndistreamz:extract-ready', (e) => {
+  const f = feedForWebContents(e.sender);
+  if (f) f.sendExtractConfig();
+});
 ipcMain.on('ndistreamz:video-rect', (e, rect) => {
   const f = feedForWebContents(e.sender);
   if (f) f.setVideoRect(rect);

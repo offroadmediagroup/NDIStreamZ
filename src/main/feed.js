@@ -32,6 +32,9 @@ class Feed extends EventEmitter {
     this.error = null;
     this.stats = { connections: 0, fps: 0 };
     this.videoRect = null;
+    // What "Video only" is sending: 'stream' (frames from the video player itself),
+    // 'blocked' (site won't let us read its video: cropping the page instead), 'none' (no video found).
+    this.extract = { state: 'none', srcWidth: 0, srcHeight: 0 };
     this.lastImage = null;
     this.previewTimer = null;
   }
@@ -45,7 +48,7 @@ class Feed extends EventEmitter {
   }
 
   snapshot() {
-    return { ...this.config, state: this.state, error: this.error, stats: this.stats, currentUrl: this.currentUrl || '' };
+    return { ...this.config, state: this.state, error: this.error, stats: this.stats, currentUrl: this.currentUrl || '', extract: this.extract };
   }
 
   setState(state, error = null) {
@@ -105,6 +108,9 @@ class Feed extends EventEmitter {
     wc.setFrameRate(Math.min(240, Math.ceil(rate.n / rate.d)));
     wc.setAudioMuted(!this.config.monitorAudio);
     wc.on('did-finish-load', () => wc.setZoomFactor(this.zoom));
+    wc.on('did-start-navigation', (_e, _u, isInPlace, isMainFrame) => {
+      if (isMainFrame && !isInPlace) this.setExtract({ state: 'none', srcWidth: 0, srcHeight: 0 });
+    });
     wc.on('paint', (_e, _dirty, image) => this.onPaint(image));
     wc.on('render-process-gone', () => { if (this.win) wc.reload(); });
     wc.setWindowOpenHandler(({ url: target }) => {
@@ -153,9 +159,35 @@ class Feed extends EventEmitter {
     const wc = this.win.webContents;
     if ('url' in config) wc.loadURL(this.config.url);
     if ('zoom' in config) wc.setZoomFactor(this.zoom);
+    if ('mode' in config) this.sendExtractConfig();
     if ('monitorAudio' in config) wc.setAudioMuted(!this.config.monitorAudio);
     if ('audioOffsetMs' in config && this.worker) this.worker.postMessage({ type: 'config', audioOffsetMs: this.config.audioOffsetMs });
     this.emit('changed', this.snapshot());
+  }
+
+  /** Tell the page whether to pull frames from its video, and at what size. */
+  sendExtractConfig() {
+    if (!this.win) return;
+    const { width, height, fps, mode } = this.config;
+    const rate = fpsRational(fps);
+    this.win.webContents.send('ndistreamz:extract', mode === 'video' ? { width, height, fps: rate.n / rate.d } : null);
+    if (mode !== 'video') this.setExtract({ state: 'none', srcWidth: 0, srcHeight: 0 });
+  }
+
+  setExtract(info) {
+    const changed = info.state !== this.extract.state || info.srcWidth !== this.extract.srcWidth || info.srcHeight !== this.extract.srcHeight;
+    this.extract = { state: info.state, srcWidth: info.srcWidth | 0, srcHeight: info.srcHeight | 0 };
+    if (changed) this.emit('changed', this.snapshot());
+  }
+
+  /** A frame pulled straight from the page's video player (RGBA, already at output size). */
+  onStreamFrame(msg) {
+    if (!this.worker || this.config.mode !== 'video') return;
+    const { width, height } = this.config;
+    if (msg.width !== width || msg.height !== height || !msg.data || msg.data.byteLength !== width * height * 4) return;
+    const d = msg.data;
+    const ab = d.byteOffset === 0 && d.byteLength === d.buffer.byteLength ? d.buffer : d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength);
+    this.worker.postMessage({ type: 'frame', buf: ab, width, height, captureMs: msg.captureMs, layout: 'RGBX' }, [ab]);
   }
 
   /** Called by the preload with the on-page position of the main video. */
@@ -177,6 +209,8 @@ class Feed extends EventEmitter {
     const captureMs = nowMs();
     this.lastImage = image;
     const { width, height, mode } = this.config;
+    // The video player's own frames are being sent; the page render is only for the preview.
+    if (mode === 'video' && this.extract.state === 'stream') return;
     let bitmap;
     if (mode === 'video' && this.videoRect) {
       bitmap = this.cropToVideo(image);

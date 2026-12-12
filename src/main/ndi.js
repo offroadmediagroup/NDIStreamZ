@@ -11,8 +11,7 @@ const koffi = require('koffi');
 const INT64_MAX = 9223372036854775807n;
 const fourcc = (s) => s.charCodeAt(0) | (s.charCodeAt(1) << 8) | (s.charCodeAt(2) << 16) | (s.charCodeAt(3) << 24);
 
-const FOURCC_BGRA = fourcc('BGRA');
-const FOURCC_BGRX = fourcc('BGRX');
+const FOURCCS = { BGRA: fourcc('BGRA'), BGRX: fourcc('BGRX'), RGBA: fourcc('RGBA'), RGBX: fourcc('RGBX') };
 const FRAME_FORMAT_PROGRESSIVE = 1;
 
 const NDI_DOWNLOAD_URL = 'https://ndi.video/tools/';
@@ -168,13 +167,16 @@ class Sender {
     if (!this.handle) throw new Error(`Could not create NDI sender "${name}"`);
   }
 
-  /** Send one BGRA frame. Blocks to pace output when clockVideo is on. */
-  video(buf, width, height, fpsN, fpsD = 1, opaque = true, timecode = INT64_MAX) {
+  /**
+   * Send one 32-bit frame (layout 'BGRX', 'RGBX', 'BGRA' or 'RGBA').
+   * Blocks to pace output when clockVideo is on.
+   */
+  video(buf, width, height, fpsN, fpsD = 1, layout = 'BGRX', timecode = INT64_MAX) {
     if (!this.handle) return;
     this.api.sendVideo(this.handle, {
       xres: width,
       yres: height,
-      FourCC: opaque ? FOURCC_BGRX : FOURCC_BGRA,
+      FourCC: FOURCCS[layout] || FOURCCS.BGRX,
       frame_rate_N: fpsN,
       frame_rate_D: fpsD,
       picture_aspect_ratio: width / height,
